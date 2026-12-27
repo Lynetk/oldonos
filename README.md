@@ -126,6 +126,10 @@ sudo rm /usr/local/bin/oldonos
 
 ## Usage
 
+![Output of --status and --log](docs/images/status.png)
+
+*The real program with simulated speakers and invented songs*
+
 Play something on the iPhone, open the AirPlay list and choose the room. To see what happens:
 
 | Command | Shows |

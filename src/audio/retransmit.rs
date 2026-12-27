@@ -402,7 +402,7 @@ mod tests {
 
     #[test]
     fn a_congested_way_is_not_flooded() {
-        // as on 26.12., 12:08: three speakers behind one, 900 packets per second sent again to them
+        // three speakers behind one, 900 packets per second sent again to them
         let (sent, asked, delay) = congestion(3, 65);
         let total: Vec<u32> = sent.iter().map(|s| s.iter().sum()).collect();
         assert!(total.iter().sum::<u32>() <= 600 + 15 * 320 && total[5..].iter().all(|n| (280..=328).contains(n)), "{total:?}");

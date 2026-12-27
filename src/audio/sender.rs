@@ -421,9 +421,9 @@ pub mod tests {
 
     #[test]
     fn a_flood_of_requests_ends_the_sending() {
-        // 26.12., 10:47: the beginning of 35 s
+        // the beginning of 35 s
         assert_eq!(flood([215, 353, 290, 370, 362, 367, 299, 340, 145, 187]), Some(7));
-        assert_eq!(flood([173; 6]), None); // 26.12., 09:09: over by itself
+        assert_eq!(flood([173; 6]), None); // over by itself
         assert_eq!(flood([1251, 0, 0, 0, 0, 0]), None); // all at once after a short interruption
         assert_eq!(flood([1251, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1251]), None); // two of them
         assert_eq!(flood([150; 60]), None);
@@ -444,7 +444,7 @@ pub mod tests {
 
     #[test]
     fn hang_is_reported_after_ten_seconds() {
-        // 24.12., 09:49:46: one request every 0.5 s, always for the same packet, until the speaker restarted itself
+        // one request every 0.5 s, always for the same packet, until the speaker restarted itself
         let t = hang((0..400).map(|i| (i as f64 * 0.5, 0x42776)).collect(), 60).unwrap();
         assert!((t - 10.0).abs() < 0.6, "{t}");
         let two = (0..400).flat_map(|i| [0x100, 0x120].map(|id| (i as f64 * 0.5, id))).collect();
@@ -453,7 +453,7 @@ pub mod tests {
 
     #[test]
     fn slow_refill_is_no_hang() {
-        // 24.12., 11:05:26: the list gets one packet shorter per round, every packet heads it twice at most
+        // the list gets one packet shorter per round, every packet heads it twice at most
         let r = (0..200u32).flat_map(|i| [0x100 + i / 2, 0x200 + i].map(|id| (i as f64 * 0.15, id))).collect();
         assert_eq!(hang(r, 40), None);
     }
