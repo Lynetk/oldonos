@@ -503,7 +503,9 @@ mod tests {
         }
         let mut order: Vec<u8> = records.iter().map(|r| r.codec).collect();
         order.dedup();
-        assert_eq!(order, [1, 6, 3, 6, 1, 3, 6, 1]); // ALAC between AAC and PCM fills the packet
+        // ALAC between AAC and PCM fills the packet; without the library it takes the place of AAC
+        let expected: &[u8] = if crate::audio::fdk::available() { &[1, 6, 3, 6, 1, 3, 6, 1] } else { &[1, 6, 1, 6, 1] };
+        assert_eq!(order, expected);
         let ids: Vec<i64> = r.sent.iter().map(|p| word(p, 0)).collect();
         assert!(ids.windows(2).all(|w| w[1] == w[0] + 1));
         assert_eq!(count(&r.s.bytes), r.sent.iter().map(|p| p.len() as u64).sum::<u64>());

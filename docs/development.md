@@ -23,7 +23,7 @@ One task per file; the first lines of each file say which.
 
 | | |
 |---|---|
-| Tests | `cargo test`; needs `libfdk-aac.so.2` of the system (Debian `libfdk-aac2t64`, Fedora `fdk-aac-free`, Alpine `fdk-aac`) and a C++ compiler |
+| Tests | `cargo test`; needs `libfdk-aac.so.2` of the system (Debian `libfdk-aac2t64`, Fedora `fdk-aac-free`, Alpine `fdk-aac`) and a C++ compiler. Without the library exactly one test fails and says so |
 | Whole program, in a network of its own | `unshare -Urnpf --mount-proc python3 tests/isolated/run.py OUT_DIR play target/release/oldonos`, also with `crash`, `trouble`, `together`, `native`, `formats` and `volume` |
 | Packages | `podman build --network=host --target oldonos -o OUT_DIR .` for Debian, or `./install.sh`; one alone: `--target oldonos-bridge` (without compiling the receiver) or `--target oldonos-airplay` |
 | Image | the last stage |

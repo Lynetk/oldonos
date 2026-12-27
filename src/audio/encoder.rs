@@ -211,7 +211,7 @@ pub mod tests {
         assert_eq!(frames.iter().map(|f| f.1).sum::<usize>() + left, 600 * FRAMES as usize);
         assert!(left < FRAMES as usize, "{left}");
         let run_ups = frames.iter().filter(|f| matches!(f.0.codec, Codec::Aac { cut, .. } if cut as usize == AAC_SAMPLES));
-        assert!(run_ups.count() >= 2);
+        assert!(run_ups.count() >= 2 || !fdk::available());
     }
 
     pub fn alac_decoder() -> alac::Decoder {
@@ -252,7 +252,8 @@ pub mod tests {
         assert!(encoder.bridge(4096).is_none());
     }
 
-    /// The tests of AAC need the library: libfdk-aac2t64 (Debian), fdk-aac-free (Fedora), fdk-aac (Alpine).
+    /// The tests of AAC need the library: libfdk-aac2t64 (Debian), fdk-aac-free (Fedora), fdk-aac (Alpine). Without it only this one
+    /// fails, so that nobody takes the others for complete.
     #[test]
     fn the_encoder_of_the_system_is_there() {
         assert!(fdk::available(), "install libfdk-aac.so.2 to run the tests");
@@ -276,6 +277,9 @@ pub mod tests {
 
     #[test]
     fn what_the_speaker_hears_of_aac_is_in_step_with_the_music() {
+        if !fdk::available() {
+            return; // the_encoder_of_the_system_is_there says so
+        }
         let start = 100;
         let (frames, _) = encode(700, |i| if i < start { Format::Pcm } else { Format::Aac });
         let mut decoder = Decoder::new(Input::Raw);
