@@ -1,0 +1,29 @@
+# Unit tests and the seven runs against simulated speakers, on Debian 13
+name: test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  debian:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: debian:trixie
+      options: --privileged # the simulated speakers get a network of their own
+    steps:
+      - name: Packages
+        run: |
+          sed -i 's/^Components: main$/Components: main non-free/' /etc/apt/sources.list.d/debian.sources
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates cargo curl g++ git iproute2 libfdk-aac2t64 procps python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Unit tests
+        run: cargo test --locked
+      - name: Build
+        run: cargo build --locked --release
+      - name: Simulated speakers
+        run: |
+          for run in play crash trouble together native formats volume; do
+            echo "$run"
+            unshare -n python3 tests/isolated/run.py "/tmp/$run" "$run" target/release/oldonos
+          done
