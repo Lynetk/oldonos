@@ -1,0 +1,12 @@
+shairport-sync 5.9: free the copy of the cover picture. Without this each song leaves one behind, 60 to 200 kB.
+
+--- a/metadata/metadata_hub_handle_command_plist.c
++++ b/metadata/metadata_hub_handle_command_plist.c
+@@ -151,6 +151,7 @@
+                         send_metadata_to_mqtt_queue('ssnc', 'PICT', buff, length, NULL, 0);
+ #endif
+                       }
++                      free(buff);
+                       plist_dict_set_item(metadata_store.npi.npi_plist,
+                                           "kShairportSyncNowPlayingInfoArtworkFilePath",
+                                           plist_new_string(metadata_store.npi.cover_art_pathname));

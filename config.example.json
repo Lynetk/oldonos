@@ -1,0 +1,26 @@
+{
+  "local_ip": "auto",
+  "name_suffix": "Sonos",
+  "include": [],
+  "exclude": ["Garage"],
+  "native_airplay": "skip",
+  "names": {"Living Room": "Living Room (Sonos)"},
+  "timing": {
+    "default": {"lead_ms": 400, "hold_ms": 420},
+    "rooms": {"office": {"hold_ms": 400}}
+  },
+  "volume_max": 100,
+  "follow_speaker": false,
+  "format": "auto",
+  "discovery_interval_s": 300,
+  "helper_timeout_s": 60,
+  "max_rooms": 20,
+  "base_port": 7100,
+  "shairport_verbose": false,
+  "seed_ips": [],
+  "http_port": 7099,
+  "sonos_metadata": "promotion",
+  "source_token": "helper",
+  "sonos_metadata_refresh": "repromote",
+  "blame_window_s": 30
+}

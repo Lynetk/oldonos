@@ -1,0 +1,47 @@
+shairport-sync 5.9: offer only the addresses of the interface in use as timing peer.
+On a container host it offered about 20 addresses the client can not reach (a Mac logged 2,200 failed
+attempts in 20 s). Applies after shairport-sync-anchor-clock.patch.
+
+--- a/rtsp.c
++++ b/rtsp.c
+@@ -2559,6 +2559,18 @@
+     conn->stop = 1;       /* close the connection; its cleanup releases what was set up */         \
+     goto setup_exit;                                                                               \
+   } while (0)
++
++static int interface_has_address(const struct ifaddrs *interface, const char *address) {
++  char buf[INET6_ADDRSTRLEN + 1] = ""; // +1 for a NUL
++  if (interface->ifa_addr == NULL)
++    return 0;
++  if (interface->ifa_addr->sa_family == AF_INET6)
++    inet_ntop(AF_INET6, &((struct sockaddr_in6 *)(interface->ifa_addr))->sin6_addr, buf,
++              sizeof(buf));
++  else if (interface->ifa_addr->sa_family == AF_INET)
++    inet_ntop(AF_INET, &((struct sockaddr_in *)(interface->ifa_addr))->sin_addr, buf, sizeof(buf));
++  return (buf[0] != 0) && (strcmp(buf, address) == 0);
++}
+ 
+ void handle_setup_2(rtsp_conn_info *conn, rtsp_message *req, rtsp_message *resp) {
+   int err;
+@@ -2784,11 +2796,20 @@
+                              errno);
+                   addrs = NULL;
+                 }
++                // Offer only the addresses of the interface the client is connected to. It can not
++                // reach those of containers or tunnels, but keeps trying to. If the interface
++                // can't be found, offer the addresses of all interfaces.
++                const char *interface_in_use = NULL;
++                for (iap = addrs; (iap != NULL) && (interface_in_use == NULL); iap = iap->ifa_next)
++                  if (interface_has_address(iap, conn->self_ip_string))
++                    interface_in_use = iap->ifa_name;
+                 for (iap = addrs; iap != NULL; iap = iap->ifa_next) {
+                   // debug(1, "Interface index %d, name: \"%s\"",if_nametoindex(iap->ifa_name),
+                   // iap->ifa_name);
+                   if ((iap->ifa_addr) && (iap->ifa_netmask) && (iap->ifa_flags & IFF_UP) &&
+-                      ((iap->ifa_flags & IFF_LOOPBACK) == 0)) {
++                      ((iap->ifa_flags & IFF_LOOPBACK) == 0) &&
++                      ((interface_in_use == NULL) ||
++                       (strcmp(iap->ifa_name, interface_in_use) == 0))) {
+                     char buf[INET6_ADDRSTRLEN + 1]; // +1 for a NUL
+                     memset(buf, 0, sizeof(buf));
+                     const char *address_string = NULL;

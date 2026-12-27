@@ -1,0 +1,164 @@
+License: GPL-2.0-only, as nqptp.
+nqptp 1.2.9: grandmaster changes no longer make the clients play early.
+The first sample of a new grandmaster became the change offset at once. If it was delayed on the radio, clients played
+too early by that delay until the next anchor, and all changes added up (260 ms measured by microphone).
+Now a new grandmaster is watched for 2 s first, and the distances between known grandmasters are remembered.
+Applies after nqptp-silent-sender.patch. Test: nqptp-late-timeline-test.c
+
+--- a/nqptp-clock-sources.h
++++ b/nqptp-clock-sources.h
+@@ -26,7 +26,15 @@
+ typedef enum { clock_is_in_use, clock_is_master } clock_flags;
+ 
+ // information about each clock source
++#define MAX_KNOWN_GRANDMASTERS 8
++
+ typedef struct {
++  uint64_t id;
++  int64_t position; // its time minus the time of the first grandmaster, in nanoseconds
++  uint64_t last_used;
++} known_grandmaster;
++
++typedef struct {
+   char ip[64]; // 64 is nicely aligned and bigger than INET6_ADDRSTRLEN (46)
+   int family;  // AF_INET or AF_INET6
+   int follow_up_number;
+@@ -54,6 +62,10 @@
+   uint16_t stepsRemoved;
+   int64_t grandmasterChangeOffset;
+   uint64_t change_pending_since; // grandmaster identity and timeline disagree since this time
++  known_grandmaster known[MAX_KNOWN_GRANDMASTERS]; // in the order of their first use
++  uint64_t candidate_grandmaster;                  // a new grandmaster on probation
++  uint64_t candidate_since;
++  uint64_t candidate_offset;     // its best offset so far
+   uint64_t own_follow_up_time;   // last Follow_Up from the clock itself, not from its grandmaster
+   int identical_previous_preciseOriginTimestamp_count;
+ 
+--- a/nqptp-message-handlers.c
++++ b/nqptp-message-handlers.c
+@@ -312,9 +312,55 @@
+         (sender != clock->clock_id) && (sender == clock->grandmasterIdentity) &&
+         (reception_time - clock->own_follow_up_time > silence_limit))
+       handle_follow_up(buf, recv_len, clock, client_id, reception_time);
++  }
++}
++
++static void forget_grandmasters(clock_source_private_data *clock) {
++  memset(clock->known, 0, sizeof(clock->known));
++}
++
++static int known_grandmaster_index(clock_source_private_data *clock, uint64_t id) {
++  int i;
++  for (i = 0; (i < MAX_KNOWN_GRANDMASTERS - 1) && (clock->known[i].id != 0); i++)
++    if (clock->known[i].id == id)
++      return i;
++  if (clock->known[i].id != id) { // unknown: the first free record, or the last one
++    memset(&clock->known[i], 0, sizeof(clock->known[i]));
++    clock->known[i].id = id;
+   }
++  return i;
+ }
+ 
++// Returns the time of the previous grandmaster minus the time of the candidate.
++// The positions of all grandmasters are kept, so going back and forth between two of them adds up
++// to nothing. Measuring anew each time would add up the errors of all measurements.
++// Of two grandmasters only the one known for a shorter time is moved: moving both would let all
++// positions wander off together.
++static int64_t grandmaster_change_offset(clock_source_private_data *clock, uint64_t now) {
++  const int64_t restart_limit = 500000000L; // nanoseconds, more is not a delay but a restarted clock
++  int from = known_grandmaster_index(clock, clock->previous_offset_grandmaster);
++  int to = known_grandmaster_index(clock, clock->candidate_grandmaster);
++  if (from == to) { // no free record left: start again with these two
++    forget_grandmasters(clock);
++    from = known_grandmaster_index(clock, clock->previous_offset_grandmaster);
++    to = known_grandmaster_index(clock, clock->candidate_grandmaster);
++  }
++  known_grandmaster *newer = &clock->known[from > to ? from : to];
++  int64_t measured = clock->candidate_offset - clock->previous_offset;
++  int64_t error = measured - (clock->known[to].position - clock->known[from].position);
++  int64_t limit = restart_limit + (int64_t)((now - clock->known[to].last_used) / 10000); // 100 ppm
++  int64_t change;
++  if ((clock->known[to].last_used == 0) || (error > limit) || (error < -limit)) {
++    clock->known[to].position = clock->known[from].position + measured; // new, or restarted
++  } else {
++    newer->position += (to > from ? error : -error) / 4;
++  }
++  change = clock->known[from].position - clock->known[to].position;
++  clock->known[from].last_used = now;
++  clock->known[to].last_used = now;
++  return change;
++}
++
+ void handle_follow_up(char *buf, ssize_t recv_len, clock_source_private_data *clock_private_info,
+                       int client_id, uint64_t reception_time) {
+   // The same Follow_Up on the wire is offered to every client that has this
+@@ -438,40 +484,40 @@
+         clock_private_info->change_pending_since = 0;
+       }
+ 
+-      // This is a bit hacky.
+-      // Basically, the idea is that if the grandmaster has changed, then acceptance checking and
+-      // smoothing should start as it it's a new clock. This is because the
+-      // correctedPreciseOriginTimestamp, which is part of the data that is being smoothed, refers
+-      // to the grandmaster, so when the grandmaster changes any previous calculations are no
+-      // longer valid. The hacky bit is to signal this condition by zeroing the
+-      // previous_offset_time.
++      // A new grandmaster is on probation first. Its first samples may have been delayed on the
++      // radio, and a client moves its anchor only once, with the offset found here: an error made
++      // now would stay until the next anchor, and errors of this kind always add up, because a
++      // delay always makes an offset too small. A grandmaster that is gone again within this time
++      // is ignored. Until then the previous clock goes on.
+       if (clock_private_info->previous_offset_grandmaster !=
+           clock_private_info->grandmasterIdentity) {
+-        clock_private_info->previous_offset_time = 0;
+-        if (clock_private_info->previous_offset_grandmaster == 0) {
+-          debug(2, "grandmaster is %" PRIx64 ".", clock_private_info->grandmasterIdentity);
++        const uint64_t probation = 2000000000L; // nanoseconds
++        if ((clock_private_info->previous_offset_grandmaster == 0) ||
++            (clock_private_info->previous_offset_time == 0) ||
++            (client->reset_clock_smoothing != 0)) {
++          if (clock_private_info->previous_offset_grandmaster != 0)
++            forget_grandmasters(clock_private_info);
++          clock_private_info->previous_offset_time = 0;
+         } else {
+-          debug(2, "grandmaster has changed from %" PRIx64 " to %" PRIx64 ".",
+-                clock_private_info->previous_offset_grandmaster,
+-                clock_private_info->grandmasterIdentity);
+-          // calculate the difference between offsets using the smoothed previous offset
+-          int64_t alternative_new_to_old_clock_offset = clock_private_info->previous_offset - offset;
+-          debug(2, "alternative_new_to_old_clock_offset offset is %" PRId64 " ns, %.6f sec.", alternative_new_to_old_clock_offset, alternative_new_to_old_clock_offset * 1E-9);
+-          // calculate the difference in the clocks
+-          int64_t difference_in_reception_times = reception_time - clock_private_info->previous_follow_up_reception_time;
+-          // debug(1, "difference in reception times: %" PRId64 ", %.3f sec.", difference_in_reception_times, difference_in_reception_times * 1e-9);
+-          int64_t new_to_old_clock_offset = clock_private_info->previous_preciseOriginTimestamp - (preciseOriginTimestamp - difference_in_reception_times);
+-          clock_private_info->grandmasterChangeOffset = alternative_new_to_old_clock_offset;
+-          debug(2, "new_to_old offset is %" PRId64 " ns, %.6f sec.", clock_private_info->grandmasterChangeOffset, clock_private_info->grandmasterChangeOffset * 1E-9);
+-          debug(2, "alternative-to-standard difference is %" PRId64 " ns, %.6f sec.", alternative_new_to_old_clock_offset - new_to_old_clock_offset, (alternative_new_to_old_clock_offset - new_to_old_clock_offset) * 1E-9);
+-          
+-          // pretend
+-          clock_private_info->previous_offset_time = clock_private_info->previous_follow_up_reception_time;
+-          clock_private_info->previous_offset = offset;
++          if (clock_private_info->candidate_grandmaster !=
++              clock_private_info->grandmasterIdentity) {
++            clock_private_info->candidate_grandmaster = clock_private_info->grandmasterIdentity;
++            clock_private_info->candidate_since = reception_time;
++            clock_private_info->candidate_offset = offset;
++          } else if ((int64_t)(offset - clock_private_info->candidate_offset) > 0) {
++            clock_private_info->candidate_offset = offset;
++          }
++          if (reception_time - clock_private_info->candidate_since < probation)
++            return;
++          clock_private_info->grandmasterChangeOffset =
++              grandmaster_change_offset(clock_private_info, reception_time);
++          clock_private_info->previous_offset = clock_private_info->candidate_offset;
++          clock_private_info->previous_offset_time = reception_time;
++          clock_private_info->mastership_start_time = clock_private_info->candidate_since;
+         }
+       }
+-      
+-      
++      clock_private_info->candidate_grandmaster = 0;
++
+       // debug(1, "previous precise origin timestamp: %" PRIu64 ", present precise origin timestamp: %" PRIu64 ", difference: %" PRIu64 ".", clock_private_info->previous_preciseOriginTimestamp, preciseOriginTimestamp,  preciseOriginTimestamp - clock_private_info->previous_preciseOriginTimestamp);
+       clock_private_info->previous_preciseOriginTimestamp = preciseOriginTimestamp;
+ 

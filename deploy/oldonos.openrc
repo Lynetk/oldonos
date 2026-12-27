@@ -1,0 +1,20 @@
+#!/sbin/openrc-run
+# oldonos as a container on a system with OpenRC, such as Alpine: copy to /etc/init.d/oldonos. The same as oldonos.container.
+description="oldonos: AirPlay 2 for Sonos speakers without it"
+supervisor=supervise-daemon
+respawn_delay=3
+respawn_max=0
+# it gives the speakers back before it ends
+retry="TERM/45/KILL/5"
+output_log=/var/log/oldonos.log
+error_log=/var/log/oldonos.log
+command=/usr/bin/podman
+command_args="run --rm --replace --name oldonos --network host --init --stop-timeout 40
+    -v /run/dbus/system_bus_socket:/run/dbus/system_bus_socket -v /run/avahi-daemon/socket:/run/avahi-daemon/socket
+    -v /srv/oldonos:/var/lib/oldonos
+    $([ ! -e /etc/localtime ] || echo -v /etc/localtime:/etc/localtime:ro) --cap-add SYS_NICE --ulimit memlock=-1:-1 --memory 1g --memory-swap 1g
+    localhost/oldonos:latest"
+
+depend() {
+    need net dbus avahi-daemon cgroups
+}

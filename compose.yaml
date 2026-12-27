@@ -1,0 +1,28 @@
+# oldonos as a container, for Docker or Podman on any Linux: docker compose up -d --build
+# Not for Docker Desktop on a Mac or Windows: AirPlay 2 needs the network of the host itself.
+services:
+  oldonos:
+    build: .
+    image: localhost/oldonos:latest
+    container_name: oldonos
+    network_mode: host
+    restart: unless-stopped
+    init: true
+    # it gives the speakers back before it ends
+    stop_grace_period: 45s
+    volumes:
+      - ./data:/var/lib/oldonos
+      # the avahi-daemon of the host announces the rooms
+      - /run/dbus/system_bus_socket:/run/dbus/system_bus_socket
+      - /run/avahi-daemon/socket:/run/avahi-daemon/socket
+    # the audio goes before everything else, and the programs stay in memory
+    cap_add: [SYS_NICE]
+    ulimits:
+      memlock: -1
+    # two equal limits: no swap, so a disk that hangs cannot stop a receiver
+    mem_limit: 1g
+    memswap_limit: 1g
+    # SELinux and AppArmor would keep it from the sockets of the host
+    security_opt: ["label=disable", "apparmor=unconfined"]
+    logging:
+      options: {max-size: 10m, max-file: "3"}

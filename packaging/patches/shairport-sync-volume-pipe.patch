@@ -1,0 +1,123 @@
+shairport-sync 5.9: tell the source when the volume was changed at the speaker itself, so that its slider follows.
+Only if the environment variable VOLUME_PIPE names a FIFO; it is made if it does not exist.
+
+--- a/Makefile.am
++++ b/Makefile.am
+@@ -46,9 +46,7 @@ shairport_sync_SOURCES = shairport.c common.c rtp.c \
+   utilities/general_utilities.c \
+   utilities/exit.c
+ 
+-if USE_REMOTE_CONTROL
+ shairport_sync_SOURCES +=   remote/remote.c
+-endif
+ 
+ if BUILD_FOR_DARWIN
+   AM_CXXFLAGS = -I/usr/local/include -Wno-multichar -Wall -Wextra -Wno-deprecated-declarations -pthread -DSYSCONFDIR=\"$(sysconfdir)\"
+--- a/remote/remote.c
++++ b/remote/remote.c
+@@ -29,6 +29,10 @@
+ #include "metadata/hub.h"
+ #include "player.h"
+ #include "rtsp.h"
++#include <errno.h>
++#include <fcntl.h>
++#include <math.h>
++#include <sys/stat.h>
+ 
+ // these are indexed by simple_command_t
+ static const char *simple_command_strings[] = {
+@@ -667,3 +671,66 @@ int remote_set_shuffle_mode(shuffle_status_type mode) {
+   pthread_cleanup_pop(1); // release the principal_conn lock
+   return handled;
+ }
++
++// A program beside this one can report that the volume was changed at the speaker itself: it writes
++// a line with the new AirPlay volume, -30.0 to 0.0 or -144.0 for mute, to the FIFO named by the
++// environment variable VOLUME_PIPE. The source is told, so that its slider follows. A second number
++// says how exact the first one is: a volume that close to the present one is no change.
++static void *remote_volume_pipe(void *arg) {
++  int fd = *(int *)arg;
++  char buf[512];
++  size_t used = 0;
++  while (1) {
++    ssize_t got = read(fd, buf + used, sizeof(buf) - 1 - used);
++    if ((got == -1) && (errno == EINTR))
++      continue;
++    if (got <= 0)
++      break;
++    used += got;
++    buf[used] = '\0';
++    char *end = strrchr(buf, '\n');
++    if (end == NULL) {
++      if (used == sizeof(buf) - 1)
++        used = 0; // not a volume
++      continue;
++    }
++    // only the latest one counts, however many came while the last one was sent
++    *end = '\0';
++    char *line = strrchr(buf, '\n');
++    line = (line == NULL) ? buf : line + 1;
++    char *rest;
++    double volume = strtod(line, &rest);
++    double exact_to = 1E-3;
++    if ((rest != line) && (*rest == ' '))
++      exact_to = strtod(rest, &rest);
++    if ((rest == line) || (*rest != '\0') || !(exact_to >= 0.0) ||
++        !((volume == -144.0) || ((volume >= -30.0) && (volume <= 0.0))))
++      debug(1, "VOLUME_PIPE: \"%s\" is not an AirPlay volume -- ignored.", line);
++    else if (fabs(volume - config.airplay_volume) > exact_to)
++      remote_set_airplay_volume(volume);
++    used -= end + 1 - buf;
++    memmove(buf, end + 1, used);
++  }
++  warn("VOLUME_PIPE: error %d reading, changes at the speaker are no longer reported.", errno);
++  return NULL;
++}
++
++void remote_volume_pipe_start(void) {
++  static int fd;
++  static pthread_t thread;
++  const char *path = getenv("VOLUME_PIPE");
++  if (path == NULL)
++    return;
++  struct stat info;
++  if ((mkfifo(path, 0660) == -1) && (errno != EEXIST))
++    warn("VOLUME_PIPE: error %d making \"%s\".", errno, path);
++  // for writing, too: then a writer that goes away is not the end
++  fd = open(path, O_RDWR | O_CLOEXEC | O_NONBLOCK);
++  if ((fd == -1) || (fstat(fd, &info) == -1) || !S_ISFIFO(info.st_mode)) {
++    warn("VOLUME_PIPE: \"%s\" cannot be used as a FIFO.", path);
++    return;
++  }
++  fcntl(fd, F_SETFL, O_RDWR); // it may wait from here on
++  if (named_pthread_create(&thread, NULL, &remote_volume_pipe, &fd, "volume_pipe") != 0)
++    warn("VOLUME_PIPE: could not create the thread.");
++}
+--- a/remote/remote.h
++++ b/remote/remote.h
+@@ -46,4 +46,6 @@ int remote_set_shuffle_mode(shuffle_status_type mode);
+ 
+ void remote_simple_command(simple_command_t command);
+ 
++void remote_volume_pipe_start(void);
++
+ ssize_t ap2_event_send_dev_mule(unsigned int command_number);
+\ No newline at end of file
+--- a/shairport.c
++++ b/shairport.c
+@@ -86,6 +86,7 @@
+ #include "rtp.h"
+ #include "rtsp.h"
+ #include "mdns/mdns.h"
++#include "remote/remote.h"
+ #include "utilities/exit.h"
+ #include "utilities/string_utilities.h"
+ 
+@@ -3772,6 +3773,7 @@ int main(int argc, char **argv) {
+ 
+   mdns_init(); // initialise the mdns registry
+   activity_monitor_start();
++  remote_volume_pipe_start();
+   debug(4, "create an RTSP listener");
+   // note: the Avahi Threaded Poll thread will be named after whatever name you use here too, so
+   // you'll see two threads named "listener" or whatever...

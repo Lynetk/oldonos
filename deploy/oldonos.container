@@ -1,0 +1,38 @@
+# Podman quadlet. As root, in the folder of this repository:
+#   podman build --network=host -t localhost/oldonos:latest .
+#   mkdir -p /srv/oldonos /etc/containers/systemd
+#   cp deploy/oldonos.container /etc/containers/systemd/
+#   install -m 755 deploy/oldonos /usr/local/bin/oldonos
+#   systemctl daemon-reload && systemctl start oldonos
+[Unit]
+Description=oldonos: AirPlay 2 for Sonos speakers without it
+Wants=network-online.target avahi-daemon.service
+After=network-online.target avahi-daemon.service
+
+[Container]
+Image=localhost/oldonos:latest
+ContainerName=oldonos
+# AirPlay 2 / PTP need the host network
+Network=host
+# the avahi-daemon of the host announces the rooms
+Volume=/run/dbus/system_bus_socket:/run/dbus/system_bus_socket
+Volume=/run/avahi-daemon/socket:/run/avahi-daemon/socket
+Volume=/srv/oldonos:/var/lib/oldonos
+SecurityLabelDisable=true
+AddCapability=CAP_SYS_NICE
+Ulimit=memlock=-1:-1
+# two equal limits: no swap, so a disk that hangs cannot stop a receiver
+PodmanArgs=--memory 1g --memory-swap 1g
+Timezone=local
+# it gives the speakers back before it ends
+StopTimeout=40
+RunInit=true
+
+[Service]
+Restart=always
+RestartSec=3
+TimeoutStartSec=120
+TimeoutStopSec=45
+
+[Install]
+WantedBy=multi-user.target default.target

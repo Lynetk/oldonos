@@ -1,0 +1,17 @@
+# The bridge and its hooks. Packs what the Dockerfile stage "rust" has built; the version comes from the program.
+maintainer="oldonos <oldonos@example.invalid>"
+pkgname=oldonos
+pkgver=$OLDONOS_VERSION
+pkgrel=0
+pkgdesc="AirPlay 2 for Sonos speakers without it"
+url="https://github.com/malcolm-netizen/Oldonos-"
+arch="all"
+license="custom"
+depends="oldonos-airplay>=5.9 avahi-tools tzdata fdk-aac"
+options="!check !strip"
+
+package() {
+	install -Dm755 /bridge/oldonos -t "$pkgdir"/usr/bin/
+	install -Dm755 /bridge/hooks/*.sh -t "$pkgdir"/usr/lib/oldonos/hooks/
+	install -Dm644 /bridge/LICENSE /bridge/NOTICE.md /bridge/licenses/*.txt -t "$pkgdir"/usr/share/oldonos/licenses/
+}

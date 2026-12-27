@@ -1,0 +1,25 @@
+[package]
+name = "oldonos"
+version = "0.6.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+description = "AirPlay 2 for Sonos speakers without it"
+
+[dependencies]
+alac-encoder = "0.3"
+base64 = "0.22"
+libc = "0.2"
+roxmltree = "0.20"
+serde_json = { version = "1", features = ["preserve_order"] }
+sha1 = "0.10"
+unicode-normalization = "0.1"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
+[dev-dependencies]
+alac = { version = "0.5", default-features = false }
+fdk-aac = "0.8" # its decoder; the encoder under test is that of the system

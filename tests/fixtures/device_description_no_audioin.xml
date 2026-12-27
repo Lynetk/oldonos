@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<root xmlns="urn:schemas-upnp-org:device-1-0"><specVersion><major>1</major><minor>0</minor></specVersion>
+<device><deviceType>urn:schemas-upnp-org:device:ZonePlayer:1</deviceType>
+<friendlyName>192.168.1.24 - Sonos Play:3 - RINCON_000000000A0101400</friendlyName>
+<modelNumber>S3</modelNumber><modelName>Sonos Play:3</modelName><displayName>Play:3</displayName>
+<roomName>Office</roomName><UDN>uuid:RINCON_000000000A0101400</UDN>
+<serviceList>
+<service><serviceType>urn:schemas-upnp-org:service:AlarmClock:1</serviceType><serviceId>urn:upnp-org:serviceId:AlarmClock</serviceId></service>
+<service><serviceType>urn:schemas-upnp-org:service:ZoneGroupTopology:1</serviceType><serviceId>urn:upnp-org:serviceId:ZoneGroupTopology</serviceId></service>
+</serviceList><!-- mentions AudioIn only in a comment: not a service --></device></root>

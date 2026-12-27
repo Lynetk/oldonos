@@ -1,0 +1,7 @@
++;eth0;IPv4;Kitchen;_airplay._tcp;local
+=;eth0;IPv6;Kitchen;_airplay._tcp;local;Sonos-000000000B01.local;192.168.1.22;7000;"model=S6"
+=;eth0;IPv4;Kitchen;_airplay._tcp;local;Sonos-000000000B01.local;192.168.1.22;7000;"model=S6"
+=;eth0;IPv4;B\195\188ro\032Sonos;_airplay._tcp;local;bridge.local;192.168.1.10;7100;"model=ShairportSync"
+=;eth0;IPv6;B\195\188ro\032Sonos;_airplay._tcp;local;bridge.local;fd00::10;7100;"model=ShairportSync"
+=;eth0;IPv4;Living\032Room\032HomePod;_airplay._tcp;local;HomePod.local;192.168.1.80;7000;"model=AudioAccessory5,1"
+=;eth0;IPv6;Living\032Room\032HomePod;_airplay._tcp;local;HomePod.local;fd00::1234;7000;"model=AudioAccessory5,1"

@@ -1,0 +1,18 @@
+shairport-sync 5.9: hand the position within the track on to the metadata pipe, as ssnc/npos in ms.
+AirPlay 2 sends it with title and duration; upstream uses it for MPRIS only.
+
+--- a/metadata/metadata_hub_handle_command_plist.c
++++ b/metadata/metadata_hub_handle_command_plist.c
+@@ -394,6 +394,12 @@ void metadata_hub_handle_command_plist(rtsp_conn_info *conn, const plist_t comma
+                       metadata_store.npi.elapsedTimeOnReceiptOfNowPlayingInfo.value =
+                           (uint64_t)elapsedTime;
+                       metadata_store.npi.elapsedTimeOnReceiptOfNowPlayingInfo.valid = 1;
++#ifdef CONFIG_METADATA_PIPE
++                      char position_ms[32]; // 'npos': the position within the track in ms, as text
++                      snprintf(position_ms, sizeof(position_ms), "%" PRId64, elapsedTime / 1000000);
++                      send_metadata_to_pipe_queue('ssnc', 'npos', position_ms, strlen(position_ms),
++                                                  NULL, 0);
++#endif
+                     }
+ #ifdef CONFIG_METADATA_PIPE
+                     send_metadata_to_pipe_queue('ssnc', 'mden', NULL, 0, NULL, 0);

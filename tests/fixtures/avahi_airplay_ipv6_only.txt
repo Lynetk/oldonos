@@ -1,0 +1,1 @@
+=;eth0;IPv6;Kitchen;_airplay._tcp;local;Sonos-000000000B01.local;fd00::22;7000;"model=S6"

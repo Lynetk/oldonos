@@ -1,0 +1,79 @@
+shairport-sync 5.9: hand Apple's own frames on, decrypted but not decoded, with the time they are to be played.
+Only if the environment variable FRAMES_PIPE names a FIFO. Buffered audio only; the realtime stream is not affected.
+
+
+--- a/ap2_buffered_audio_processor.c
++++ b/ap2_buffered_audio_processor.c
+@@ -32,6 +32,9 @@
+ #include "utilities/buffered_read.h"
+ #include "utilities/mod23.h"
+ #include "utilities/network_utilities.h"
++#include <errno.h>
++#include <fcntl.h>
++#include <limits.h>
+ #include <sodium.h>
+ #include <stdint.h>
+ 
+@@ -39,6 +42,28 @@
+ #include "FFTConvolver/convolver.h"
+ #endif
+ 
++// Hand the frames on as they came, only decrypted, to the FIFO named by the environment variable
++// FRAMES_PIPE. Each message is written at once, big-endian: length of what follows, kind (0: a
++// frame, 1: drop those not played yet), RTP time, SSRC (all u32), local time at which the frame is
++// to be played, in ns (u64), the frame. Never waits: a frame that does not fit in is left out.
++static void hand_on(uint32_t kind, uint32_t timestamp, uint32_t ssrc, uint64_t play_at,
++                    const uint8_t *frame, size_t length) {
++  static int fd = -1;
++  const char *path = getenv("FRAMES_PIPE");
++  uint8_t out[PIPE_BUF];
++  if ((path == NULL) || (length > sizeof(out) - 24))
++    return;
++  if (fd == -1) // for reading, too: then it opens without a reader, and none that goes away matters
++    fd = open(path, O_RDWR | O_NONBLOCK | O_CLOEXEC);
++  uint32_t head[6] = {htonl(20 + length), htonl(kind),          htonl(timestamp),
++                      htonl(ssrc),        htonl(play_at >> 32), htonl((uint32_t)play_at)};
++  memcpy(out, head, 24);
++  if (length != 0)
++    memcpy(out + 24, frame, length);
++  if ((fd != -1) && (write(fd, out, 24 + length) == -1) && (errno != EAGAIN))
++    debug(1, "error %d writing to \"%s\".", errno, path);
++}
++
+ 
+ void addADTStoPacket(uint8_t *packet, int packetLen, int rate, int channel_configuration) {
+   // https://stackoverflow.com/questions/18862715/how-to-generate-the-aac-adts-elementary-stream-with-android-mediacodec
+@@ -93,6 +118,7 @@ void addADTStoPacket(uint8_t *packet, int packetLen, int rate, int channel_confi
+ 
+ void rtp_buffered_audio_cleanup_handler(__attribute__((unused)) void *arg) {
+   debug(2, "Buffered Audio Receiver Cleanup Start.");
++  hand_on(1, 0, 0, 0, NULL, 0);
+   rtsp_conn_info *conn = (rtsp_conn_info *)arg;
+   safe_socket_close(&conn->buffered_audio_socket);
+   debug_conn(3, conn, "closing TCP Buffered Audio port: %u.", conn->local_buffered_audio_port);
+@@ -227,6 +253,7 @@ void *rtp_buffered_audio_processor(void *arg) {
+ 
+     if ((play_enabled != 0) && (conn->ap2_play_enabled == 0)) {
+       debug_conn(2, conn, "Play stopped.");
++      hand_on(1, 0, 0, 0, NULL, 0);
+ #ifdef CONFIG_METADATA
+       pthread_mutex_lock_and_cleanup_push(&conn->flush_mutex);
+       reset_input_bitrate(conn);
+@@ -414,6 +441,7 @@ void *rtp_buffered_audio_processor(void *arg) {
+         if (conn->ap2_immediate_flush_requested != 0) {
+           int flush_finished = 0;
+           if (ap2_immediate_flush_requested == 0) {
++            hand_on(1, 0, 0, 0, NULL, 0);
+ #ifdef CONFIG_METADATA
+             reset_input_bitrate(conn);
+ #endif
+@@ -740,6 +768,9 @@ void *rtp_buffered_audio_processor(void *arg) {
+                       }
+                     }
+                     if (skip_this_block == 0) {
++                      size_t adts = ssrc_is_aac(payload_ssrc) ? 7 : 0; // added above
++                      hand_on(0, timestamp, payload_ssrc, buffer_should_be_time,
++                              payload_pointer + adts, payload_length - adts);
+                       uint32_t packet_size = player_put_packet(
+                           payload_ssrc, sequence_number_for_player, timestamp, payload_pointer,
+                           payload_length, mute, timestamp_difference, conn, seq_no);

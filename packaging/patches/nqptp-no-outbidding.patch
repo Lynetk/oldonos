@@ -1,0 +1,35 @@
+License: GPL-2.0-only, as nqptp.
+nqptp 1.2.9: do not outbid a working clock when a room starts.
+Every new clock record sent an Announce with a better priority (247 against 248) and withdrew it 0.15 s later.
+Seen in a capture: the sending device made this host its grandmaster within 0.05 s, for the whole group.
+Applies after nqptp-late-timeline.patch.
+
+--- a/nqptp-clock-sources.h
++++ b/nqptp-clock-sources.h
+@@ -55,7 +55,6 @@
+   int64_t grandmasterChangeOffset;
+   uint64_t change_pending_since; // grandmaster identity and timeline disagree since this time
+   int identical_previous_preciseOriginTimestamp_count;
+-  int wakeup_sent;
+ 
+ } clock_source_private_data;
+ 
+--- a/nqptp-message-handlers.c
++++ b/nqptp-message-handlers.c
+@@ -239,12 +239,10 @@
+     clock_private_info->stepsRemoved = stepsRemoved;
+     clock_private_info->clock_port_number = sourcePortID;
+ 
+-    if (clock_private_info->wakeup_sent == 0) {
+-      send_awakening_announcement_sequence(
+-          clock_private_info->clock_id, clock_private_info->ip, clock_private_info->family,
+-          clock_private_info->grandmasterPriority1, clock_private_info->grandmasterPriority2);
+-      clock_private_info->wakeup_sent = 1;
+-    }
++    // Do not send an awakening sequence just because the clock is new. It claims a better priority
++    // for a moment, and an iPhone takes this host as its grandmaster at once and passes that on to
++    // the whole AirPlay group. A clock that sends no Follow_Ups after three Announce messages is
++    // still woken by broadcasting_task().
+   }
+ }
+ 

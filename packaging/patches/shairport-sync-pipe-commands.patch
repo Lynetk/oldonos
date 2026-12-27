@@ -1,0 +1,56 @@
+shairport-sync 5.9, after shairport-sync-volume-pipe.patch: the FIFO takes "pause" and "play", too.
+For a speaker that was paused by its own button: the source pauses, and with it all speakers of the group.
+
+--- a/remote/remote.c
++++ b/remote/remote.c
+@@ -694,20 +694,37 @@ static void *remote_volume_pipe(void *arg) {
+         used = 0; // not a volume
+       continue;
+     }
+-    // only the latest one counts, however many came while the last one was sent
+     *end = '\0';
+-    char *line = strrchr(buf, '\n');
+-    line = (line == NULL) ? buf : line + 1;
+-    char *rest;
+-    double volume = strtod(line, &rest);
+-    double exact_to = 1E-3;
+-    if ((rest != line) && (*rest == ' '))
+-      exact_to = strtod(rest, &rest);
+-    if ((rest == line) || (*rest != '\0') || !(exact_to >= 0.0) ||
+-        !((volume == -144.0) || ((volume >= -30.0) && (volume <= 0.0))))
+-      debug(1, "VOLUME_PIPE: \"%s\" is not an AirPlay volume -- ignored.", line);
+-    else if (fabs(volume - config.airplay_volume) > exact_to)
+-      remote_set_airplay_volume(volume);
++    // commands count each, of the volumes only the latest one
++    double new_volume = 0.0, new_exact_to = -1.0;
++    char *rest, *next = buf;
++    while (next != NULL) {
++      char *line = next;
++      next = strchr(line, '\n');
++      if (next != NULL)
++        *next++ = '\0';
++      if (strcmp(line, "pause") == 0) {
++        remote_simple_command(rcsc_pause);
++        continue;
++      }
++      if (strcmp(line, "play") == 0) {
++        remote_simple_command(rcsc_play);
++        continue;
++      }
++      double volume = strtod(line, &rest);
++      double exact_to = 1E-3;
++      if ((rest != line) && (*rest == ' '))
++        exact_to = strtod(rest, &rest);
++      if ((rest == line) || (*rest != '\0') || !(exact_to >= 0.0) ||
++          !((volume == -144.0) || ((volume >= -30.0) && (volume <= 0.0)))) {
++        debug(1, "VOLUME_PIPE: \"%s\" is neither an AirPlay volume nor a command -- ignored.", line);
++        continue;
++      }
++      new_volume = volume;
++      new_exact_to = exact_to;
++    }
++    if ((new_exact_to >= 0.0) && (fabs(new_volume - config.airplay_volume) > new_exact_to))
++      remote_set_airplay_volume(new_volume);
+     used -= end + 1 - buf;
+     memmove(buf, end + 1, used);
+   }

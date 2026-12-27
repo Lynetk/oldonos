@@ -1,0 +1,10 @@
+target/
+__pycache__/
+# recordings, packages
+*.raw
+*.wav
+*.deb
+*.apk
+*.rsa
+# settings and state of the container, compose.yaml
+data/

@@ -1,0 +1,83 @@
+License: GPL-2.0-only, as nqptp.
+nqptp 1.2.9: follow the grandmaster when the sending device leaves the timing to it.
+nqptp listens to the sender only. When a speaker with its own AirPlay became the grandmaster, the iPhone stopped its
+Follow_Ups at once; nqptp kept the old clock and the iPhone ended the group after 11 s.
+Applies after nqptp-no-outbidding.patch. Test: nqptp-late-timeline-test.c
+
+--- a/nqptp-clock-sources.h
++++ b/nqptp-clock-sources.h
+@@ -54,6 +54,7 @@ typedef struct {
+   uint16_t stepsRemoved;
+   int64_t grandmasterChangeOffset;
+   uint64_t change_pending_since; // grandmaster identity and timeline disagree since this time
++  uint64_t own_follow_up_time;   // last Follow_Up from the clock itself, not from its grandmaster
+   int identical_previous_preciseOriginTimestamp_count;
+ 
+ } clock_source_private_data;
+--- a/nqptp-message-handlers.c
++++ b/nqptp-message-handlers.c
+@@ -292,6 +292,29 @@ void handle_sync(char *buf, ssize_t recv_len, clock_source_private_data *clock_p
+   }
+ }
+ 
++static uint64_t sender_clock_id(const char *buf) {
++  struct ptp_common_message_header *header = (struct ptp_common_message_header *)buf;
++  return ((uint64_t)nctohl(&header->clockIdentity[0]) << 32) + nctohl(&header->clockIdentity[4]);
++}
++
++// A sender that is not the grandmaster may stop sending Follow_Ups: it names the grandmaster in its
++// Announce messages and leaves the timing to it. The grandmaster sends its Follow_Ups to this host
++// as well. Use them as long as the monitored clock is silent.
++void handle_grandmaster_follow_up(char *buf, ssize_t recv_len,
++                                  clock_source_private_data *clocks_private, int client_id,
++                                  uint64_t reception_time) {
++  const uint64_t silence_limit = 500000000L; // nanoseconds
++  uint64_t sender = sender_clock_id(buf);
++  int i;
++  for (i = 0; i < MAX_CLOCKS; i++) {
++    clock_source_private_data *clock = &clocks_private[i];
++    if (((clock->flags & (1 << clock_is_in_use)) != 0) && (clock->clock_id != 0) &&
++        (sender != clock->clock_id) && (sender == clock->grandmasterIdentity) &&
++        (reception_time - clock->own_follow_up_time > silence_limit))
++      handle_follow_up(buf, recv_len, clock, client_id, reception_time);
++  }
++}
++
+ void handle_follow_up(char *buf, ssize_t recv_len, clock_source_private_data *clock_private_info,
+                       int client_id, uint64_t reception_time) {
+   // The same Follow_Up on the wire is offered to every client that has this
+@@ -305,6 +328,8 @@ void handle_follow_up(char *buf, ssize_t recv_len, clock_source_private_data *cl
+     if ((recv_len >= 0) && ((size_t)recv_len >= sizeof(struct ptp_follow_up_message))) {
+       // debug_print_buffer(1, buf, recv_len);
+       struct ptp_follow_up_message *msg = (struct ptp_follow_up_message *)buf;
++      if (sender_clock_id(buf) == clock_private_info->clock_id)
++        clock_private_info->own_follow_up_time = reception_time;
+       uint16_t seconds_hi = nctohs(&msg->follow_up.preciseOriginTimestamp[0]);
+       uint32_t seconds_low = nctohl(&msg->follow_up.preciseOriginTimestamp[2]);
+       uint32_t nanoseconds = nctohl(&msg->follow_up.preciseOriginTimestamp[6]);
+--- a/nqptp-message-handlers.h
++++ b/nqptp-message-handlers.h
+@@ -30,6 +30,11 @@ void handle_announce(char *buf, ssize_t recv_len, clock_source_private_data *clo
+ void handle_sync(char *buf, ssize_t recv_len, clock_source_private_data *clock_private_info,
+                  uint64_t reception_time);
+ 
++// a Follow_Up from an address the client does not monitor
++void handle_grandmaster_follow_up(char *buf, ssize_t recv_len,
++                                  clock_source_private_data *clocks_private, int client_id,
++                                  uint64_t reception_time);
++
+ void handle_follow_up(char *buf, ssize_t recv_len, clock_source_private_data *clock_private_info,
+                       int client_id, uint64_t reception_time);
+ 
+--- a/nqptp.c
++++ b/nqptp.c
+@@ -427,6 +427,9 @@ int main(int argc, char **argv) {
+                                          recv_len); // unusual messages will have debug level 1.
+                       break;
+                     }
++                  } else if ((buf[0] & 0xF) == Follow_Up) {
++                    handle_grandmaster_follow_up(buf, recv_len, clocks_private, client_id,
++                                                 packet_time);
+                   } // otherwise, just forget it for this client
+                 }
+               }

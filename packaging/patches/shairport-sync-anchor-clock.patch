@@ -1,0 +1,40 @@
+shairport-sync 5.9: do not convert an anchor with a change offset that belongs to other clocks.
+When the sender gives an anchor on a new grandmaster before nqptp follows it, wait for nqptp. Needed because of
+nqptp-change-offset.patch, which follows 2 s later.
+
+--- a/player.h
++++ b/player.h
+@@ -440,6 +440,7 @@
+ 
+   // these can be modified if the master clock changes over time
+   uint64_t anchor_clock;
++  uint64_t last_master_clock; // the clock NQPTP followed when it was last asked
+   uint64_t anchor_time; // this is the time according to the clock
+   uint32_t anchor_rtptime;
+ 
+--- a/rtp.c
++++ b/rtp.c
+@@ -1476,13 +1476,22 @@
+           long_time_notifcation_done = 0;
+         }
+         
+-        if (actual_clock_id != conn->anchor_clock) {
++        // The change offset leads from the clock NQPTP followed before to the present one. If the
++        // sender has just given an anchor on a clock NQPTP does not follow yet, it must not be
++        // applied: wait for NQPTP.
++        int anchor_can_be_used = (actual_clock_id == conn->anchor_clock) ||
++                                 (conn->last_master_clock == conn->anchor_clock);
++        conn->last_master_clock = actual_clock_id;
++
++        if ((anchor_can_be_used != 0) && (actual_clock_id != conn->anchor_clock)) {
+           debug_conn(1, conn, "clock change from: %" PRIx64 " to: %" PRIx64 ".", conn->anchor_clock,
+                      actual_clock_id);
+           conn->anchor_time = conn->anchor_time - clock_change_offset;
+           conn->anchor_clock = actual_clock_id;        
+         }
+         
++        if (anchor_can_be_used == 0)
++          response = clock_not_valid;
+         conn->last_anchor_rtptime = conn->anchor_rtptime;
+         conn->last_anchor_rtptime_extended = conn->anchor_rtptime_extended;
+         conn->last_anchor_local_time = conn->anchor_time - actual_offset;

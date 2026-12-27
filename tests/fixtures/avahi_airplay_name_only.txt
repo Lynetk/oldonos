@@ -1,0 +1,2 @@
+=;eth0;IPv6;Kitchen;_airplay._tcp;local;Sonos-ABCDEF000000.local;fd00::22;7000;"model=S6"
+=;eth0;IPv4;Bath;_airplay._tcp;local;otherbridge.local;192.168.1.11;7100;"model=ShairportSync"

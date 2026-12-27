@@ -1,0 +1,33 @@
+<item><type>73736e63</type><code>70626567</code><length>0</length></item>
+<item><type>73736e63</type><code>6d647374</code><length>4</length>
+<data encoding="base64">
+MTAwMA==</data></item>
+<item><type>636f7265</type><code>6d696e6d</code><length>28</length>
+<data encoding="base64">
+w5xiZXIgJiA8VGVzdD4gInF1b3RlZCIgJ2l0Jw==</data></item>
+<item><type>636f7265</type><code>61736172</code><length>11</length>
+<data encoding="base64">
+U29tZSBBcnRpc3Q=</data></item>
+<item><type>636f7265</type><code>6173616c</code><length>12</length>
+<data encoding="base64">
+QWxidW0g4oCTIMOE</data></item>
+<item><type>73736e63</type><code>6d64656e</code><length>4</length>
+<data encoding="base64">
+MTAwMA==</data></item>
+garbage between items
+<item><type>636f7265</type><code>6173746d</code><length>4</length>
+<data encoding="base64">
+AANH2A==</data></item>
+<item><type>73736e63</type><code>70637374</code><length>4</length>
+<data encoding="base64">
+MTAwMA==</data></item>
+<item><type>73736e63</type><code>50494354</code><length>69</length>
+<data encoding="base64">
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLv
+AAAAAElFTkSuQmCC</data></item>
+<item><type>73736e63</type><code>7063656e</code><length>4</length>
+<data encoding="base64">
+MTAwMA==</data></item>
+<item><type>73736e63</type><code>70726772</code><length>18</length>
+<data encoding="base64">
+MTAwMC80NTEwMC85NDgyNTAw</data></item>

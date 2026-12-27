@@ -1,0 +1,51 @@
+License: GPL-2.0-only, as nqptp.
+nqptp 1.2.9: do not smooth over a change of the grandmaster's timeline.
+The identity (Announce) and the time (Follow_Up) of a new grandmaster arrive separately. If only one had
+changed, the difference between both timelines was treated as jitter and smoothed in, leaving a wrong
+offset for shairport-sync, which then delivered silence. Test: nqptp-late-timeline-test.c
+
+--- a/nqptp-clock-sources.h
++++ b/nqptp-clock-sources.h
+@@ -53,6 +53,7 @@
+   uint64_t grandmasterIdentity;
+   uint16_t stepsRemoved;
+   int64_t grandmasterChangeOffset;
++  uint64_t change_pending_since; // grandmaster identity and timeline disagree since this time
+   int identical_previous_preciseOriginTimestamp_count;
+   int wakeup_sent;
+ 
+--- a/nqptp-message-handlers.c
++++ b/nqptp-message-handlers.c
+@@ -388,6 +388,32 @@
+ 
+       int64_t time_since_previous_offset = 0;
+       uint64_t smoothed_offset = offset;
++
++      // The grandmaster's identity comes from Announce messages, its time from Follow_Up messages.
++      // When the grandmaster changes, one of them changes first. Until both have changed, the
++      // sample must not be used: otherwise the full difference between the two timelines would be
++      // treated as jitter and smoothed in over many samples, and the change offset would be wrong.
++      // If they still disagree after a while, accept the situation as it is: a new grandmaster may
++      // continue the old timeline, and a grandmaster may have restarted its clock.
++      if ((client->reset_clock_smoothing == 0) && (clock_private_info->previous_offset_time != 0) &&
++          (clock_private_info->previous_offset_grandmaster != 0)) {
++        const int64_t timeline_step_threshold = 1000000000L; // nanoseconds
++        const uint64_t change_pending_limit = 3000000000L;   // nanoseconds
++        int64_t step = offset - clock_private_info->previous_offset;
++        int timeline_changed =
++            (step > timeline_step_threshold) || (step < -timeline_step_threshold);
++        int identity_changed = clock_private_info->previous_offset_grandmaster !=
++                               clock_private_info->grandmasterIdentity;
++        if (timeline_changed != identity_changed) {
++          if (clock_private_info->change_pending_since == 0)
++            clock_private_info->change_pending_since = reception_time;
++          if (reception_time - clock_private_info->change_pending_since < change_pending_limit)
++            return;
++          if (timeline_changed)
++            clock_private_info->previous_offset_time = 0; // start again with this sample
++        }
++        clock_private_info->change_pending_since = 0;
++      }
+ 
+       // This is a bit hacky.
+       // Basically, the idea is that if the grandmaster has changed, then acceptance checking and
