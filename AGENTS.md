@@ -34,8 +34,7 @@ are supported without that promise.
 2. Commit with the docs and push.
 3. After the user's OK: install it.
 4. Restart the service while nothing is playing, then read the log.
-5. Create the release `vX.Y.Z` with the changelog entry, the package `oldonos` for amd64 and arm64
-   (`--target oldonos-bridge`) and `SHA256SUMS`. Nothing else built, see `NOTICE.md`.
+5. Create the release `vX.Y.Z` with the changelog entry and no files: only the source, nothing built, see `NOTICE.md`.
 
 About once a month build the image again, for newer Alpine packages and Rust libraries.
 

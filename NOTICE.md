@@ -17,9 +17,9 @@ ALAC, Apache-2.0). Only for the tests: [fdk-aac](https://crates.io/crates/fdk-aa
 their own; the bridge starts them and reads their pipes and shared memory. shairport-sync contains parts by further authors, listed in
 its file `LICENSES`.
 
-**Passing on built packages or images.** Building them for yourself is fine. We pass on the source and the Debian package `oldonos`: it contains
-only the bridge and the free libraries linked into it, with their license texts (`rust-libraries.txt`, collected by `packaging/crate-licenses.sh`).
-Not the package `oldonos-airplay` nor an image, because these points are open:
+**Passing on built packages or images.** Building them for yourself is fine. We pass on only the source, no built
+packages and no image. The Debian package `oldonos` contains only the bridge and the free libraries linked into it, with their license texts
+(`rust-libraries.txt`, collected by `packaging/crate-licenses.sh`). For the package `oldonos-airplay` and an image these points are open:
 
 - FFmpeg (LGPL-2.1) needs its source and a way to link it anew; not contained yet.
 - An image built here contains `fdk-aac` of Alpine; whoever passes it on has to offer its complete source, too.
