@@ -56,8 +56,6 @@ sudo apt purge oldonos oldonos-airplay
 
 - Only if a firewall is active (Debian and Raspberry Pi OS have none by default): open the ports in [deploy/firewall.md](deploy/firewall.md)
 - `sudo ./install.sh` builds and installs in one go, `sudo ./install.sh uninstall` removes
-- The [releases](https://github.com/malcolm-netizen/oldonos/releases) have only the package `oldonos` ready built. It also needs `oldonos-airplay`, which you
-  build yourself, with `--target oldonos-airplay` instead of `--target oldonos`; why: [NOTICE.md](NOTICE.md)
 
 Optional, lets oldonos change to AAC when the radio of the speakers is busy:
 
