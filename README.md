@@ -102,6 +102,9 @@ sudo oldonos --status
 
 Needs Docker Compose and a running avahi-daemon. Not for Docker Desktop on a Mac or Windows.
 
+Tried with Podman and systemd on openSUSE Leap 16. With Docker Compose, install, update and remove were tried on Debian 13, but not with real
+speakers.
+
 ```sh
 # install
 git clone https://github.com/malcolm-netizen/oldonos.git
