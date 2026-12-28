@@ -182,6 +182,9 @@ All settings and troubleshooting: [docs/details.md](docs/details.md).
 | Play:5 with AirPlay of its own | works, left out by default |
 | Stereo pairs, surround sets, S1 system, all others | not tried |
 
+Developed and tried with the Sonos S2 system, software 27.3 (build 86.11-82170), December 2026. An update by Sonos can change how the speakers
+behave: with other versions it may work differently or not at all.
+
 ## Documentation
 
 [Details](docs/details.md) · [Speakers](docs/protocol.md) · [Measurements](docs/measured.md) · [Development](docs/development.md) ·
