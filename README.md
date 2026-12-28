@@ -29,7 +29,7 @@ Building needs 1 GB of memory and 4 GB of free space. Too much for a Raspberry P
 ```sh
 # install
 sudo apt install git podman
-git clone https://github.com/malcolm-netizen/Oldonos-.git oldonos
+git clone https://github.com/malcolm-netizen/oldonos.git
 cd oldonos
 mkdir debs
 sudo podman build --network=host --target oldonos -o debs .    # some minutes
@@ -77,7 +77,7 @@ podman machine init
 podman machine start
 
 # build
-git clone https://github.com/malcolm-netizen/Oldonos-.git oldonos
+git clone https://github.com/malcolm-netizen/oldonos.git
 cd oldonos
 podman build --platform linux/arm64 --target oldonos -t oldonos-debs .    # some minutes
 podman create --name oldonos-debs oldonos-debs none
@@ -104,7 +104,7 @@ Needs Docker Compose and a running avahi-daemon. Not for Docker Desktop on a Mac
 
 ```sh
 # install
-git clone https://github.com/malcolm-netizen/Oldonos-.git oldonos
+git clone https://github.com/malcolm-netizen/oldonos.git
 cd oldonos
 sudo docker compose up -d --build
 sudo install -m 755 deploy/oldonos /usr/local/bin/oldonos

@@ -4,7 +4,7 @@ pkgname=oldonos
 pkgver=$OLDONOS_VERSION
 pkgrel=0
 pkgdesc="AirPlay 2 for Sonos speakers without it"
-url="https://github.com/malcolm-netizen/Oldonos-"
+url="https://github.com/malcolm-netizen/oldonos"
 arch="all"
 license="custom"
 depends="oldonos-airplay>=5.9 avahi-tools tzdata fdk-aac"
