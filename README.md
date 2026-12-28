@@ -122,7 +122,7 @@ sudo rm /usr/local/bin/oldonos
 ```
 
 - Only if a firewall is active: open the ports in [deploy/firewall.md](deploy/firewall.md)
-- With Podman and systemd: [deploy/oldonos.container](deploy/oldonos.container); on Fedora and Alpine also `./install.sh`
+- With Podman and systemd: [deploy/oldonos.container](deploy/oldonos.container), its first lines say how to install and update; on Fedora and Alpine also `./install.sh`
 
 ## Usage
 

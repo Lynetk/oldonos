@@ -4,6 +4,12 @@
 #   cp deploy/oldonos.container /etc/containers/systemd/
 #   install -m 755 deploy/oldonos /usr/local/bin/oldonos
 #   systemctl daemon-reload && systemctl start oldonos
+# Update, stops the music:
+#   git pull
+#   podman build --network=host -t localhost/oldonos:latest .
+#   cp deploy/oldonos.container /etc/containers/systemd/
+#   install -m 755 deploy/oldonos /usr/local/bin/oldonos
+#   systemctl daemon-reload && systemctl restart oldonos
 [Unit]
 Description=oldonos: AirPlay 2 for Sonos speakers without it
 Wants=network-online.target avahi-daemon.service
